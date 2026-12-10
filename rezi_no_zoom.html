@@ -1,4 +1,4 @@
-<!-- 2026/12月UI変更後版（標準テンキー・理論/実在高文章入力対応） -->
+<!-- 2026/12月UI変更後版（標準テンキー・理論/実在高 ＆ 過不足直接入力トグル対応） -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -11,7 +11,7 @@
 <title>レジ過不足調整</title>
 <style>
 /* ===========================================================
-   1. カラートークン（ダーク基準 / ライトは @media で上書き）
+1. カラートークン（ダーク基準 / ライトは @media で上書き）
    =========================================================== */
 :root{
   color-scheme: dark;
@@ -125,7 +125,7 @@
 }
 
 /* ===========================================================
-   2. ベース / タイポグラフィ
+2. ベース / タイポグラフィ
    =========================================================== */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;-webkit-text-size-adjust:100%;}
@@ -175,7 +175,7 @@ h1{
 }
 
 /* ===========================================================
-   3. カードとステップ
+3. カードとステップ
    =========================================================== */
 .deck{
   position:relative;
@@ -220,6 +220,55 @@ h1{
 }
 .field-input{display:flex; align-items:center; gap:.375rem; white-space:nowrap;}
 .mod-label{font-size:1.0625rem; font-weight:600; color:var(--text);}
+
+/* --- 差額モード用レイアウト --- */
+.diff-box{
+  display:flex;
+  flex-direction:column;
+  gap:.875rem;
+}
+.seg-control{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  background:var(--well);
+  border:1px solid var(--line);
+  border-radius:.75rem;
+  padding:.25rem;
+  gap:.25rem;
+}
+.seg-btn{
+  border:none;
+  background:transparent;
+  color:var(--muted);
+  font:inherit;
+  font-size:.9375rem;
+  font-weight:600;
+  padding:.5rem .5rem;
+  border-radius:.55rem;
+  cursor:pointer;
+  transition:background-color .2s ease, color .2s ease, box-shadow .2s ease;
+}
+.seg-btn.active{
+  background:var(--mat-control-hi);
+  color:var(--text);
+  box-shadow:0 2px 6px rgba(0,0,0,.22);
+}
+.diff-sentence{
+  font-size:1.0625rem;
+  line-height:1.5;
+  color:var(--text);
+  display:flex;
+  flex-direction:column;
+  gap:.625rem;
+}
+.diff-target-line{
+  font-weight:500;
+}
+.diff-input-line{
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+}
 
 /* --- 入力フィールド（STEP 1 / STEP 2 共通） --- */
 .inline-input {
@@ -332,17 +381,73 @@ h1{
   color:var(--accent); font-variant-numeric:tabular-nums;
 }
 
+/* --- 画面下部の入力モード切替トグルスイッチ --- */
+.mode-switch-wrap{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.625rem;
+  margin:1.75rem 0 .25rem;
+}
+.mode-switch-label{
+  font-size:.8125rem;
+  color:var(--muted);
+  cursor:pointer;
+  user-select:none;
+}
+.ios-switch{
+  position:relative;
+  display:inline-block;
+  width:3rem;
+  height:1.75rem;
+  flex:none;
+}
+.ios-switch input{
+  opacity:0;
+  width:0;
+  height:0;
+}
+.ios-slider{
+  position:absolute;
+  cursor:pointer;
+  inset:0;
+  background:var(--mat-control-hi);
+  border:1px solid var(--line2);
+  border-radius:980px;
+  transition:background-color .25s ease, border-color .25s ease;
+}
+.ios-slider::before{
+  content:"";
+  position:absolute;
+  height:1.375rem;
+  width:1.375rem;
+  left:.15rem;
+  top:50%;
+  transform:translateY(-50%);
+  background:#fff;
+  border-radius:50%;
+  box-shadow:0 2px 5px rgba(0,0,0,.3);
+  transition:transform .25s cubic-bezier(.34,1.36,.64,1);
+}
+.ios-switch input:checked + .ios-slider{
+  background:var(--accent2);
+  border-color:var(--accent2);
+}
+.ios-switch input:checked + .ios-slider::before{
+  transform:translate(1.25rem, -50%);
+}
+
 .footer{
   text-align:center; color:var(--footer);
   font-size:.75rem; line-height:1.5; letter-spacing:.012em;
-  margin:1.625rem 0 .625rem;
+  margin:1rem 0 .625rem;
 }
 
 /* ===========================================================
-   4. アクセシビリティ
+4. アクセシビリティ
    =========================================================== */
 @media (prefers-reduced-motion: reduce){
-  .card,.result,.msg,.modchip,.key,.btn,.display{transition:opacity .2s ease !important;}
+  .card,.result,.msg,.modchip,.key,.btn,.display,.ios-slider,.ios-slider::before{transition:opacity .2s ease !important;}
 }
 @media (prefers-reduced-transparency: reduce){
   .nav,.card,.result{backdrop-filter:none; -webkit-backdrop-filter:none;}
@@ -368,31 +473,60 @@ h1{
   <div class="deck" id="deck">
     <!-- STEP 1 -->
     <div class="card" id="card1">
-      <div class="step-title">理論在高と実在高を入力</div>
+      <!-- モードA：理論在高と実在高を入力 -->
+      <div id="modeStandard">
+        <div class="step-title">理論在高と実在高を入力</div>
 
-      <div class="field-grid">
-        <label for="dispTheoretical">レジの理論在高<br>（売上日報の金額）</label>
-        <div class="field-input">
-          <input type="number"
-                 pattern="[0-9]*"
-                 inputmode="numeric"
-                 id="dispTheoretical"
-                 class="inline-input active"
-                 placeholder="0"
-                 min="0" />円
-        </div>
-        <label for="dispActual">現金 / 黒端末の<br>実在高</label>
-        <div class="field-input">
-          <input type="number"
-                 pattern="[0-9]*"
-                 inputmode="numeric"
-                 id="dispActual"
-                 class="inline-input"
-                 placeholder="0"
-                 min="0" />円
+        <div class="field-grid">
+          <label for="dispTheoretical">レジの理論在高<br>（売上日報の金額）</label>
+          <div class="field-input">
+            <input type="number"
+                   pattern="[0-9]*"
+                   inputmode="numeric"
+                   id="dispTheoretical"
+                   class="inline-input active"
+                   placeholder="0"
+                   min="0" />円
+          </div>
+          <label for="dispActual">現金 / 黒端末の<br>実在高</label>
+          <div class="field-input">
+            <input type="number"
+                   pattern="[0-9]*"
+                   inputmode="numeric"
+                   id="dispActual"
+                   class="inline-input"
+                   placeholder="0"
+                   min="0" />円
+          </div>
         </div>
       </div>
-      
+
+      <!-- モードB：過不足（少ない方と金額）を入力 -->
+      <div id="modeDiff" style="display:none;">
+        <div class="step-title">過不足額を入力</div>
+
+        <div class="diff-box">
+          <div class="seg-control" role="group" aria-label="少ない方の選択">
+            <button type="button" class="seg-btn active" id="btnLessRegi" data-target="regi">レジ</button>
+            <button type="button" class="seg-btn" id="btnLessCash" data-target="cash">現金 / 黒端末</button>
+          </div>
+
+          <div class="diff-sentence">
+            <div class="diff-target-line"><span id="lessTargetText">レジ</span> が</div>
+            <div class="diff-input-line">
+              <input type="number"
+                     pattern="[0-9]*"
+                     inputmode="numeric"
+                     id="dispDiff"
+                     class="inline-input"
+                     placeholder="0"
+                     min="0" />
+              <span>円少ない</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <button class="btn" id="btnNext" style="margin-top: 1.5rem;" disabled>次へ</button>
     </div>
 
@@ -423,6 +557,15 @@ h1{
   <div id="resultBox"></div>
 
   <button class="btn secondary" id="btnReset" style="display:none">最初からやり直す</button>
+
+  <!-- 画面下部の切り替えトグルスイッチ -->
+  <div class="mode-switch-wrap">
+    <label for="toggleInputMode" class="mode-switch-label">過不足額を直接入力</label>
+    <label class="ios-switch">
+      <input type="checkbox" id="toggleInputMode">
+      <span class="ios-slider"></span>
+    </label>
+  </div>
 
   <div class="footer">オフライン動作 / インストール不要</div>
 </div>
@@ -777,41 +920,107 @@ navSpring.onUpdate(applyNav);
 /* ===========================================================
    入力 UI 制御
    =========================================================== */
-const state = {optimal:null};
+const state = {
+  optimal: null,
+  inputMode: 'standard', // 'standard' | 'diff'
+  lessTarget: 'regi'     // 'regi' (レジ) | 'cash' (現金 / 黒端末)
+};
+
 const dispTheoretical = document.getElementById('dispTheoretical');
 const dispActual = document.getElementById('dispActual');
+const dispDiff = document.getElementById('dispDiff');
 const inputB = document.getElementById('inputB');
 const btnNext = document.getElementById('btnNext');
 
-function updateStep1Status() {
-  const theoValid = dispTheoretical.value.trim() !== '';
-  const actValid = dispActual.value.trim() !== '';
-  btnNext.disabled = !(theoValid && actValid);
+const modeStandard = document.getElementById('modeStandard');
+const modeDiff = document.getElementById('modeDiff');
+const toggleInputMode = document.getElementById('toggleInputMode');
+const btnLessRegi = document.getElementById('btnLessRegi');
+const btnLessCash = document.getElementById('btnLessCash');
+const lessTargetText = document.getElementById('lessTargetText');
+
+function parseVal(v){ return parseInt(v||'0',10); }
+
+/* 現在のモードに応じた過不足額 a (= 実在高 - 理論在高) を算出 */
+function getCurrentDiffA() {
+  if (state.inputMode === 'standard') {
+    const theoretical = parseVal(dispTheoretical.value);
+    const actual = parseVal(dispActual.value);
+    return actual - theoretical;
+  } else {
+    const diffVal = parseVal(dispDiff.value);
+    // レジ(理論在高)が少ない => 実在高が多い => a = +diffVal
+    // 現金/黒端末(実在高)が少ない => 実在高が少ない => a = -diffVal
+    return state.lessTarget === 'regi' ? diffVal : -diffVal;
+  }
 }
+
+function updateStep1Status() {
+  if (state.inputMode === 'standard') {
+    const theoValid = dispTheoretical.value.trim() !== '';
+    const actValid = dispActual.value.trim() !== '';
+    btnNext.disabled = !(theoValid && actValid);
+  } else {
+    const diffValid = dispDiff.value.trim() !== '';
+    btnNext.disabled = !diffValid;
+  }
+}
+
+/* トグルスイッチでの1ページ目表示切替 */
+toggleInputMode.addEventListener('change', () => {
+  state.inputMode = toggleInputMode.checked ? 'diff' : 'standard';
+  if (state.inputMode === 'diff') {
+    modeStandard.style.display = 'none';
+    modeDiff.style.display = 'block';
+  } else {
+    modeDiff.style.display = 'none';
+    modeStandard.style.display = 'block';
+  }
+  updateStep1Status();
+  measure();
+  haptic(6);
+});
+
+/* 「レジ」/「現金 / 黒端末」の切り替え */
+function setLessTarget(target) {
+  state.lessTarget = target;
+  if (target === 'regi') {
+    btnLessRegi.classList.add('active');
+    btnLessCash.classList.remove('active');
+    lessTargetText.textContent = 'レジ';
+  } else {
+    btnLessCash.classList.add('active');
+    btnLessRegi.classList.remove('active');
+    lessTargetText.textContent = '現金 / 黒端末';
+  }
+  haptic(6);
+}
+btnLessRegi.addEventListener('click', () => setLessTarget('regi'));
+btnLessCash.addEventListener('click', () => setLessTarget('cash'));
 
 dispTheoretical.addEventListener('input', updateStep1Status);
 dispActual.addEventListener('input', updateStep1Status);
+dispDiff.addEventListener('input', updateStep1Status);
 
 dispTheoretical.addEventListener('focus', () => {
   dispTheoretical.classList.add('active');
   dispActual.classList.remove('active');
-  // タップ時にテキストを全選択して上書き可能にする
   setTimeout(() => dispTheoretical.select(), 50);
 });
 
 dispActual.addEventListener('focus', () => {
   dispActual.classList.add('active');
   dispTheoretical.classList.remove('active');
-  // タップ時にテキストを全選択して上書き可能にする
   setTimeout(() => dispActual.select(), 50);
 });
 
-inputB.addEventListener('focus', () => {
-  // タップ時にテキストを全選択して上書き可能にする
-  setTimeout(() => inputB.select(), 50);
+dispDiff.addEventListener('focus', () => {
+  setTimeout(() => dispDiff.select(), 50);
 });
 
-function parseVal(v){ return parseInt(v||'0',10); }
+inputB.addEventListener('focus', () => {
+  setTimeout(() => inputB.select(), 50);
+});
 
 /* --- btnReset の出入り --- */
 const resetSpring = new Spring(0, {bounce:0, duration:0.4, precision:0.002});
@@ -825,9 +1034,7 @@ function hideReset(){ resetSpring.to(0); }
 
 /* ---- STEP1 -> STEP2 ---- */
 btnNext.addEventListener('click', () => {
-  const theoretical = parseVal(dispTheoretical.value);
-  const actual = parseVal(dispActual.value);
-  const a = actual - theoretical;
+  const a = getCurrentDiffA();
 
   state.optimal = computeOptimal(a);
   const { optimalBMods, bestBagCombos } = state.optimal;
@@ -865,9 +1072,7 @@ document.getElementById('btnBack').addEventListener('click',()=>{
 
 /* ---- 計算 ---- */
 document.getElementById('btnCalc').addEventListener('click',()=>{
-  const theoretical = parseVal(dispTheoretical.value);
-  const actual = parseVal(dispActual.value);
-  const a = actual - theoretical;
+  const a = getCurrentDiffA();
   const b = parseVal(inputB.value);
   
   const {optimalBMods, bestBagCombos} = state.optimal;
@@ -906,6 +1111,7 @@ document.getElementById('btnCalc').addEventListener('click',()=>{
 btnReset.addEventListener('click',()=>{
   dispTheoretical.value = '';
   dispActual.value = '';
+  dispDiff.value = '';
   inputB.value = '';
   state.optimal = null;
   navSpring.to(0, {bounce:0, duration:0.4});
