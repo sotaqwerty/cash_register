@@ -437,6 +437,32 @@ h1{
   transform:translate(1.25rem, -50%);
 }
 
+/* --- メニュー変更ダイアログ --- */
+.menu-dialog{
+  width:min(calc(100% - 2rem), 31rem); max-height:85vh; max-height:85dvh;
+  overflow-y:auto; overscroll-behavior:contain;
+  padding:1.5rem 1.375rem; margin:auto;
+  background:var(--bg); color:var(--text);
+  border:1px solid var(--line2); border-radius:var(--radius);
+  box-shadow:var(--shadow-lg);
+}
+.menu-dialog::backdrop{background:rgba(0,0,0,.5);}
+.menu-item{
+  display:flex; align-items:center; gap:.75rem;
+  border-bottom:1px solid var(--row-line);
+}
+.menu-item label{
+  flex:1; min-width:0; display:flex; align-items:center; gap:.75rem;
+  padding:.75rem 0; cursor:pointer; overflow-wrap:anywhere;
+}
+.menu-item input{width:1.375rem; height:1.375rem; margin:0; flex:none; accent-color:var(--accent2);}
+.menu-del{
+  flex:none; border:none; border-radius:980px; padding:.4375rem .875rem;
+  font:inherit; font-size:.875rem; color:var(--err); background:var(--err-soft); cursor:pointer;
+}
+.menu-form{margin-top:1rem;}
+#newMenuName{width:11rem; font-size:1.0625rem; text-align:left;}
+
 .footer{
   text-align:center; color:var(--footer);
   font-size:.75rem; line-height:1.5; letter-spacing:.012em;
@@ -567,8 +593,36 @@ h1{
     </label>
   </div>
 
+  <button type="button" class="btn secondary" id="btnMenu">メニューを変更</button>
+
   <div class="footer">オフライン動作 / インストール不要</div>
 </div>
+
+<!-- メニュー変更ダイアログ -->
+<dialog class="menu-dialog" id="menuDialog" aria-labelledby="menuDialogTitle">
+  <div class="step-title" id="menuDialogTitle">メニューを変更</div>
+  <div class="label">計算に使用するメニューを選択してください</div>
+  <div id="menuList"></div>
+  <div id="menuMsg" role="status"></div>
+
+  <button type="button" class="btn secondary" id="btnShowMenuForm">新規メニューを追加</button>
+  <form class="menu-form" id="menuForm" novalidate hidden>
+    <div class="field-grid">
+      <label for="newMenuName">メニュー名</label>
+      <div class="field-input">
+        <input type="text" id="newMenuName" class="inline-input" maxlength="30" autocomplete="off" />
+      </div>
+      <label for="newMenuPrice">値段（10円単位）</label>
+      <div class="field-input">
+        <input type="number" inputmode="numeric" id="newMenuPrice" class="inline-input" placeholder="0" min="10" step="10" />円
+      </div>
+    </div>
+    <div id="menuFormMsg" role="alert"></div>
+    <button type="submit" class="btn secondary">追加する</button>
+  </form>
+
+  <button type="button" class="btn" id="btnMenuClose">完了</button>
+</dialog>
 
 <script>
 "use strict";
@@ -586,6 +640,41 @@ const menuPrices = {
   'いちごミルク(340円)':340
 };
 /* ================================================================================================================= */
+
+/* ===== メニュー設定（使用するもの・追加分）：ブラウザの localStorage に保存 =====
+   off    … 使用しないメニューのキー
+   custom … 画面から追加したメニュー（キー → 値段） */
+const MENU_STORAGE_KEY = 'rezi.menuSettings';
+
+/* 計算が10円刻みのため，値段は10円単位に限る */
+const isValidPrice = p => Number.isSafeInteger(p) && p > 0 && p % 10 === 0;
+
+function loadMenuSettings(){
+  const settings = {off:new Set(), custom:{}};
+  try{
+    const saved = JSON.parse(localStorage.getItem(MENU_STORAGE_KEY)) || {};
+    if(Array.isArray(saved.off)) settings.off = new Set(saved.off);
+    for(const [name, price] of Object.entries(saved.custom || {})){
+      if(isValidPrice(price) && !(name in menuPrices)) settings.custom[name] = price;
+    }
+  }catch(_){ /* 保存が使えない・壊れている場合は初期メニューで動かす */ }
+  return settings;
+}
+const menuSettings = loadMenuSettings();
+
+function saveMenuSettings(){
+  try{
+    localStorage.setItem(MENU_STORAGE_KEY,
+      JSON.stringify({off:[...menuSettings.off], custom:menuSettings.custom}));
+    return true;
+  }catch(_){ return false; }
+}
+
+const getAllMenu = () => ({...menuPrices, ...menuSettings.custom});
+const getActiveMenu = () => Object.fromEntries(
+  Object.entries(getAllMenu()).filter(([name]) => !menuSettings.off.has(name)));
+
+const escapeHtml = s => s.replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
 
 const returnBags = {
   0:{count:0,items:{}},
@@ -659,11 +748,12 @@ function computePlan(a, b, optimalBMods, bestBagCombos){
       msg:`金額が小さすぎます（袋の金額 ${cBagVal} 円を引くとマイナス）。より大きな「戻す額」を入力してください。`, c};
   }
 
+  const activeMenu = getActiveMenu();
   const dp = {0:{}};
   for(let i=10; i<=cMenuTarget; i+=10){
     let minItems = Infinity, bestCombo = null;
-    for(const name in menuPrices){
-      const price = menuPrices[name];
+    for(const name in activeMenu){
+      const price = activeMenu[name];
       if(i>=price && (i-price) in dp){
         const combo = Object.assign({}, dp[i-price]);
         combo[name] = (combo[name]||0)+1;
@@ -682,6 +772,10 @@ function computePlan(a, b, optimalBMods, bestBagCombos){
     let total = 0;
     for(const k in finalCombo) total += finalCombo[k];
     return {ok:true, c, combo:finalCombo, total, cMenuTarget};
+  }
+  if(Object.keys(activeMenu).length === 0){
+    return {ok:false, type:'err', c,
+      msg:'使用するメニューが選択されていません。「メニューを変更」から選択してください。'};
   }
   return {ok:false, type:'err', c,
     msg:`袋を引いた残り ${cMenuTarget} 円は現在のメニューでは構成できません。さらに大きな「戻す額」を入力してください。`};
@@ -1092,7 +1186,7 @@ document.getElementById('btnCalc').addEventListener('click',()=>{
   measure();
   let rows = '';
   for(const name in res.combo){
-    rows += `<div class="row"><span>${name}</span><span class="c">${res.combo[name]} 個</span></div>`;
+    rows += `<div class="row"><span>${escapeHtml(name)}</span><span class="c">${res.combo[name]} 個</span></div>`;
   }
   resultBox.innerHTML = `
     <div class="result">
@@ -1123,6 +1217,96 @@ btnReset.addEventListener('click',()=>{
   measure();
 });
 
+/* ---- メニュー変更 ---- */
+const menuDialog = document.getElementById('menuDialog');
+const menuList = document.getElementById('menuList');
+const menuMsg = document.getElementById('menuMsg');
+const menuForm = document.getElementById('menuForm');
+const menuFormMsg = document.getElementById('menuFormMsg');
+const newMenuName = document.getElementById('newMenuName');
+const newMenuPrice = document.getElementById('newMenuPrice');
+const btnShowMenuForm = document.getElementById('btnShowMenuForm');
+
+function showMenuMsg(box, text){
+  box.textContent = text;
+  box.className = text ? 'msg warn' : '';
+}
+
+function renderMenuList(){
+  menuList.textContent = '';
+  for(const name in getAllMenu()){
+    const row = document.createElement('div');
+    row.className = 'menu-item';
+    const label = document.createElement('label');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = !menuSettings.off.has(name);
+    check.addEventListener('change', () => {
+      if(check.checked) menuSettings.off.delete(name);
+      else menuSettings.off.add(name);
+      onMenuChanged();
+    });
+    label.append(check, name);
+    row.append(label);
+    /* 削除できるのは画面から追加したメニューだけ */
+    if(name in menuSettings.custom){
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'menu-del';
+      del.textContent = '削除';
+      del.setAttribute('aria-label', `${name} を削除`);
+      del.addEventListener('click', () => {
+        delete menuSettings.custom[name];
+        menuSettings.off.delete(name);
+        renderMenuList();
+        onMenuChanged();
+      });
+      row.append(del);
+    }
+    menuList.append(row);
+  }
+}
+
+function onMenuChanged(){
+  const saved = saveMenuSettings();
+  showMenuMsg(menuMsg,
+    Object.keys(getActiveMenu()).length === 0 ? 'メニューを1つ以上選択してください。'
+    : !saved ? 'このブラウザでは設定を保存できません。ページを閉じると変更は消えます。'
+    : '');
+  /* 変更前のメニューで出した結果を残さない */
+  document.getElementById('resultBox').innerHTML = '';
+  document.getElementById('msgB').innerHTML = '';
+  measure();
+}
+
+document.getElementById('btnMenu').addEventListener('click', () => {
+  renderMenuList();
+  menuDialog.showModal();
+});
+document.getElementById('btnMenuClose').addEventListener('click', () => menuDialog.close());
+
+btnShowMenuForm.addEventListener('click', () => {
+  btnShowMenuForm.style.display = 'none';
+  menuForm.hidden = false;
+  newMenuName.focus();
+});
+
+menuForm.addEventListener('submit', e => {
+  e.preventDefault();
+  const name = newMenuName.value.trim();
+  const price = Number(newMenuPrice.value);
+  const key = `${name}(${price}円)`;
+  if(!name){ showMenuMsg(menuFormMsg, 'メニュー名を入力してください。'); return; }
+  if(!isValidPrice(price)){ showMenuMsg(menuFormMsg, '値段は10円単位で入力してください。'); return; }
+  if(key in getAllMenu()){ showMenuMsg(menuFormMsg, '同じ名前と値段のメニューがすでにあります。'); return; }
+  menuSettings.custom[key] = price;
+  menuSettings.off.delete(key);
+  showMenuMsg(menuFormMsg, '');
+  menuForm.reset();
+  renderMenuList();
+  onMenuChanged();
+});
+
 /* ---- scroll edge effect ---- */
 const navEdge = () => {
   if(!navEl) return; /* nav 要素がないページでは何もしない */
@@ -1139,6 +1323,9 @@ window.addEventListener('scroll', navEdge, {passive:true});
 [document.getElementById('btnNext'),
  document.getElementById('btnCalc'),
  document.getElementById('btnBack'),
+ document.getElementById('btnMenu'),
+ btnShowMenuForm,
+ document.getElementById('btnMenuClose'),
  btnReset].forEach(b => makePressable(b, 0.982));
 
 updateStep1Status();
