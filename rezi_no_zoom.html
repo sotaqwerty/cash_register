@@ -1,4 +1,4 @@
-<!-- 2026/12月UI変更後版（標準テンキー・理論/実在高 ＆ 過不足直接入力トグル対応） -->
+<!-- 2027/1月UI変更後版（標準テンキー・理論/実在高 ＆ 過不足直接入力トグル対応） -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -631,13 +631,11 @@ h1{
 document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
 document.addEventListener('gesturechange', function(e){ e.preventDefault(); });
 
-/* ================================================== 2026年12月版 ================================================== */
+/* ================================================== 2027年1月版 ================================================== */
 const menuPrices = {
   'パイ(250円)':250,
   'クッキー(270円)':270,
-  '生クリーム(330円)':330,
-  '生クリームクッキー(360円)':360,
-  'いちごミルク(340円)':340
+  '贅沢いちご(300円)':300,
 };
 /* ================================================================================================================= */
 
@@ -1290,6 +1288,10 @@ btnShowMenuForm.addEventListener('click', () => {
   menuForm.hidden = false;
   newMenuName.focus();
 });
+
+/* 入力エラーは，入力し直したときと画面を閉じたときに消す */
+menuForm.addEventListener('input', () => showMenuMsg(menuFormMsg, ''));
+menuDialog.addEventListener('close', () => showMenuMsg(menuFormMsg, ''));
 
 menuForm.addEventListener('submit', e => {
   e.preventDefault();
